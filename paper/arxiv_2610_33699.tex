@@ -1,0 +1,683 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\CM}{\mathcal{CM}}
+\newcommand{\dcm}{\mathrm{deg}_{\mathrm{cm}}^{\infty}}
+\newcommand{\Ci}{\mathrm{Ci}}
+\newcommand{\leandecl}[2]{\texttt{#1} (line~#2)}
+
+\title[Exact Asymptotics of Stirling Remainder Completely Monotonic Degrees]{Exact Universal Asymptotics of the Fractional Completely Monotonic Degrees of Stirling Remainders and Their Derivatives}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 33B15, 26A48; Secondary 41A60, 44A10, 26A33}
+\keywords{Stirling series remainder, gamma function, completely monotonic degree, Binet formula, Riemann--Liouville fractional integral, Laplace transform, Post--Widder operator}
+
+\begin{document}
+
+\begin{abstract}
+For integers $n, m \ge 0$, let $R_n(x)$ denote the sign-normalized $n$-th Stirling series remainder of $\log\Gamma(x)$, set $f_{n,m}(x) := (-1)^m R_n^{(m)}(x)$, and let $\delta_{n,m} := \dcm(f_{n,m}) - (2n + m - 2)$ denote its fractional completely monotonic degree excess on $(0, \infty)$, where $\dcm(f) := \sup\{\rho \ge 0 : x^{\rho} f(x) \text{ is completely monotone on } (0, \infty)\}$.
+Krasniqi (\texttt{arXiv:2610.33699v1}, October~2026) proved that $\frac{3}{\pi} \le \liminf_{n \to \infty} (2n - 1)\delta_{n,m} \le \limsup_{n \to \infty} (2n - 1)\sup_{m \ge 0}\delta_{n,m} \le \frac{2\pi^2}{J}$, where $J := \int_0^{2\pi} \frac{1 - \cos w}{w}\dd w = \gamma + \log(2\pi) - \Ci(2\pi) \approx 2.4376533931$, and posed as open questions in Section~6 whether $(2n - 1)\delta_{n,m}$ converges as $n \to \infty$ for fixed $m$, what its limit is, and what the optimal uniform constant is across all $m \ge 0$.
+We resolve both questions unconditionally: for every fixed $m \ge 0$,
+\[
+  \lim_{n \to \infty} (2n - 1)\delta_{n,m} = \frac{2\pi^2}{J} \approx 8.0976273566,
+\]
+independent of $m$, and uniformly across all derivative orders,
+\[
+  \lim_{n \to \infty} (2n - 1)\sup_{m \ge 0}\delta_{n,m} = \frac{2\pi^2}{J}.
+\]
+Both limits follow from an $m$-uniform two-sided sandwich $\frac{c_1}{2n + m} \le \delta_{n,m} \le \max\bigl(\frac{c_2}{2n + m},\, K \cdot 2^{-2n}\bigr)$ for arbitrary $0 < c_1 < \frac{2\pi^2}{J} < c_2$ and all sufficiently large $n$, established via an exact Fubini--Riemann--Liouville fractional Laplace representation, a four-region global positivity analysis of the rescaled oscillatory kernel $F_{N, c/N}(y)$ ($N = 2n + m$), sub-quadratic growth of $J_k = \int_0^{2k\pi}\frac{1-\cos w}{w}\dd w < k^2 J$ for $k \ge 2$, and an elementary Post--Widder Gamma-moment concentration bound that avoids Bernstein's theorem.
+The entire proof is formally verified in Lean~4 over Mathlib in 4,515 lines using only standard axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+A function $f : (0, \infty) \to \R$ is \emph{completely monotone}, written $f \in \CM$, if $f \in C^{\infty}(0, \infty)$ and $(-1)^j f^{(j)}(x) \ge 0$ for every integer $j \ge 0$ and every $x > 0$~\cite{MS01}.
+Following Guo and Qi~\cite{GQ12} and Koumandos and Pedersen~\cite{KP09}, the \emph{completely monotonic degree} of $f$ on $(0, \infty)$ is the sharp power-multiplier threshold
+\begin{equation}\label{eq:dcm}
+  \dcm(f) := \sup\bigl\{\rho \ge 0 : x \mapsto x^{\rho} f(x) \text{ belongs to } \CM\bigr\}.
+\end{equation}
+Since $x^{-\alpha} \in \CM$ for every $\alpha > 0$ and $\CM$ is closed under pointwise multiplication, the admissible set in~\eqref{eq:dcm} is an interval containing $0$ whenever $f \in \CM$.
+
+A central family of test functions for~\eqref{eq:dcm} comes from Stirling's asymptotic series for $\log\Gamma(x)$.
+For every integer $n \ge 0$ and every $x > 0$, define the sign-normalized $n$-th Stirling remainder
+\begin{equation}\label{eq:Rn}
+  R_n(x) := (-1)^n \left(\log\Gamma(x) - \Bigl(x - \frac{1}{2}\Bigr)\log x + x - \frac{1}{2}\log(2\pi) - \sum_{k=1}^{n} \frac{B_{2k}}{2k(2k - 1)x^{2k - 1}}\right),
+\end{equation}
+where $B_{2k}$ are the even Bernoulli numbers ($B_2 = \frac{1}{6}$, $B_4 = -\frac{1}{30}$, $B_6 = \frac{1}{42}, \dots$), and for each derivative order $m \ge 0$ set
+\begin{equation}\label{eq:fnm}
+  f_{n,m}(x) := (-1)^m R_n^{(m)}(x) \qquad (x > 0).
+\end{equation}
+Alzer~\cite{Alz97} showed that $R_n \in \CM$ for all $n \ge 0$ (see also Alzer and Berg~\cite{AB06}).
+Higher-order polynomial multipliers $x^p f_{n,m}(x)$ were subsequently investigated by Koumandos~\cite{Kou06,Kou08}, Koumandos and Pedersen~\cite{KP09}, Qi and Liu~\cite{QL19}, Qi~\cite{Qi20}, Xu and Cen~\cite{XC20}, Zhu~\cite{Zhu20}, and Mahmoud and Qi~\cite{MQ22}.
+Because $f_{n,m}(x) \sim c_{n,m}\, x^{-(2n + m - 1)}$ as $x \to \infty$ for $2n + m \ge 2$, the integer ceiling $2n + m - 1$ is the trivial upper bound on $\dcm(f_{n,m})$, whereas $x^{2n + m - 2} f_{n,m} \in \CM$ for $n \ge 2$; the subtle invariant is the \emph{fractional completely monotonic degree excess}
+\begin{equation}\label{eq:delta}
+  \delta_{n,m} := \dcm(f_{n,m}) - (2n + m - 2).
+\end{equation}
+
+In a recent preprint~\cite{Kra26}, Krasniqi proved that $\delta_{n,m}$ is strictly non-integral ($0 < \delta_{n,m} < 1$) and decays at exact rate $\Theta(n^{-1})$, establishing the asymptotic bounds
+\begin{equation}\label{eq:krasniqi}
+  \frac{3}{\pi} \;\le\; \liminf_{n \to \infty} (2n - 1)\delta_{n,m}
+  \;\le\; \limsup_{n \to \infty} (2n - 1)\sup_{m \ge 0}\delta_{n,m}
+  \;\le\; \frac{2\pi^2}{J},
+\end{equation}
+where $J > 0$ is the cosine-integral constant
+\begin{equation}\label{eq:J}
+  J := \int_0^{2\pi} \frac{1 - \cos w}{w}\dd w = \gamma + \log(2\pi) - \Ci(2\pi) \approx 2.4376533931.
+\end{equation}
+Numerically, $\frac{3}{\pi} \approx 0.9549296586$ and $\frac{2\pi^2}{J} \approx 8.0976273566$, leaving an $8.5$-fold multiplicative gap in~\eqref{eq:krasniqi}.
+In Section~6 of~\cite{Kra26}, Krasniqi posed two asymptotic open problems:
+\begin{enumerate}[label=\textup{(Q\arabic*)},start=2,nosep]
+  \item For each fixed derivative order $m \ge 0$, does $(2n - 1)\delta_{n,m}$ converge as $n \to \infty$, and if so, what is its limit?
+  \item What are the optimal asymptotic constants in the uniform estimates across all $m \ge 0$?
+\end{enumerate}
+
+We record the precise definitions aligned with our Lean~4 formalization \texttt{Arxiv261033699.lean} (namespace \texttt{Arxiv261033699}).
+
+\begin{definition}[Formalized invariants; \leandecl{CompletelyMonotone}{44}, \leandecl{degreeCM}{49}, \leandecl{remainder}{53}, \leandecl{fractionalExcess}{61}, \leandecl{krasniqiJ}{66}, \leandecl{limitConst}{70}]\label{def:main}
+Define $\CM$, $\dcm(f)$, $R_n$, $f_{n,m}$, $\delta_{n,m}$, and $J$ by~\eqref{eq:dcm}--\eqref{eq:J} (with the removable singularity of $(1 - \cos w)/w$ at $w = 0$ contributing measure zero to the Lebesgue integral on $[0, 2\pi]$), and define the universal constant
+\[
+  L_* := \frac{2\pi^2}{J} \approx 8.0976273566.
+\]
+\end{definition}
+
+Our main theorems answer both~(Q2) and~(Q3) completely and unconditionally: the upper threshold $L_* = 2\pi^2 / J$ in~\eqref{eq:krasniqi} is the exact limit for \emph{every} fixed $m \ge 0$ (independent of $m$), and remains the exact limit after taking $\sup_{m \ge 0}$ prior to multiplying by $2n - 1$.
+
+\begin{theorem}[Exact universal fixed-$m$ limit; \leandecl{arxiv\_\allowbreak{}2610\_\allowbreak{}33699}{4355}]\label{thm:fixed}
+For every integer $m \ge 0$,
+\[
+  \lim_{n \to \infty} (2n - 1)\,\delta_{n,m} = \frac{2\pi^2}{J}, \qquad \text{where } J = \int_0^{2\pi} \frac{1 - \cos w}{w}\dd w.
+\]
+In particular, $(2n - 1)\delta_{n,m}$ converges as $n \to \infty$ to a strictly positive limit independent of $m$.
+\end{theorem}
+
+\begin{theorem}[Sharp uniform limit over all derivatives; \leandecl{arxiv\_\allowbreak{}2610\_\allowbreak{}33699\_\allowbreak{}uniform}{4427}]\label{thm:uniform}
+Uniformly over all derivative orders $m \ge 0$,
+\[
+  \lim_{n \to \infty} (2n - 1)\sup_{m \ge 0}\delta_{n,m} = \frac{2\pi^2}{J}.
+\]
+\end{theorem}
+
+Both Theorems~\ref{thm:fixed} and~\ref{thm:uniform} derive from a single $m$-uniform two-sided sandwich governed by the combined scaling parameter $N := 2n + m$.
+
+\begin{theorem}[Uniform two-sided sandwich; \leandecl{fractionalExcess\_\allowbreak{}uniform\_\allowbreak{}bounds}{4298}]\label{thm:sandwich}
+For every pair of real numbers $c_1, c_2$ satisfying $0 < c_1 < \frac{2\pi^2}{J} < c_2$, there exist an integer $N_{\mathrm{all}} \ge 2$ and a real constant $K > 0$ (both depending only on $c_1$ and $c_2$, and independent of $m$) such that for all integers $n \ge N_{\mathrm{all}}$ and all integers $m \ge 0$,
+\begin{equation}\label{eq:sandwich}
+  \frac{c_1}{2n + m} \;\le\; \delta_{n,m} \;\le\; \max\!\left(\frac{c_2}{2n + m},\, K \cdot 2^{-2n}\right).
+\end{equation}
+\end{theorem}
+
+\begin{remark}[Two-parameter $(n, m)$-scaling and the $2^{-2n}$ crossover]\label{rem:regime}
+Theorem~\ref{thm:sandwich} simultaneously shows that $(2n + m)\delta_{n,m} \to \frac{2\pi^2}{J}$ along \emph{every} joint trajectory $(n, m)$ with $n \to \infty$ and $m = o(4^n)$: the fractional excess decays like $\frac{2\pi^2 / J}{2n + m}$ throughout $0 \le m \ll 4^n$ (attaining its asymptotic maximum over $m$ at small $m$, e.g.\ $m = 0$, which yields Theorem~\ref{thm:uniform}), while the secondary term $K \cdot 2^{-2n}$ controls the exponentially large-$m$ regime $m \gtrsim 4^n$ where the harmonic $j \ge 2$ modes in Binet's series have relative weight $O(2^{-2n})$ compared with the fundamental $j = 1$ mode at $y = 2\pi$.
+\end{remark}
+
+\subsection*{Proof overview}
+For $n \ge 1$, $m \ge 0$, $N = 2n + m$, and $\theta \in (0, 1)$, we establish the exact Laplace representation
+\[
+  x^{2n + m - 2 + \theta} f_{n,m}(x) = \int_0^{\infty} \Psi_{n,m,\theta}(t)\, e^{-xt}\dd t \qquad (x > 0),
+\]
+whose spectral density is an absolutely convergent positive-coefficient superposition
+\[
+  \Psi_{n,m,\theta}(t) = \frac{2(N - 1)!\, N^{\theta - 1}}{\Gamma(1 - \theta)} \sum_{j=1}^{\infty} (2\pi j)^{-(2n + \theta)} F_{N,\theta}\!\left(\frac{N t}{2\pi j}\right)
+\]
+of dilates of a single one-variable Riemann--Liouville fractional integral
+\begin{equation}\label{eq:FNtheta}
+  F_{N,\theta}(y) := \int_0^y (y - x)^{-\theta} g_N(x)\dd x,
+  \qquad
+  g_N(x) := \Bigl(1 + \frac{x^2}{N^2}\Bigr)^{-N/2} \sin\!\Bigl(N\arctan\frac{x}{N}\Bigr).
+\end{equation}
+Note that $F_{N,\theta}$ depends on $(n, m)$ \emph{exclusively} through the sum $N = 2n + m$.
+As $N \to \infty$ with $\theta = c / N$, one has $g_N(x) = \bigl(1 - \frac{x^2}{2N}\bigr)\sin x + O(N^{-2})$ and $(y - x)^{-\theta} = 1 - \frac{c}{N}\log(y - x) + O(N^{-2})$ on compact intervals, so
+\[
+  F_{N, c/N}(y) = (1 - \cos y) + \frac{A(y) - c B(y)}{N} + O(N^{-2}),
+\]
+where $A(y) = -\frac{1}{2}\int_0^y x^2 \sin x\dd x$ and $B(y) = \int_0^y \log(y - x)\sin x\dd x$.
+The leading term $1 - \cos y \ge 0$ vanishes precisely at the positive multiples $y = 2k\pi$ ($k \ge 1$), where $A(2k\pi) = 2k^2\pi^2$ and $B(2k\pi) = J_k := \int_0^{2k\pi} \frac{1 - \cos w}{w}\dd w$.
+Hence the $k$-th local sign change occurs at $c = \frac{2k^2\pi^2}{J_k}$.
+Because $J_k = O(\log k)$ grows logarithmically whereas $k^2$ grows quadratically, an elementary bound gives $J_k < k^2 J$ for every $k \ge 2$, proving that $y = 2\pi$ ($k = 1$, $c = 2\pi^2 / J$) is the unique global bottleneck among all finite zeros!
+
+The core analytic difficulty in matching the upper bound with a global lower bound $\Psi_{n,m,c/N} \ge 0$ for every $c \in (0, 2\pi^2 / J)$ is proving $F_{N, c/N}(y) \ge 0$ uniformly over the \emph{entire} half-line $y \in (0, \infty)$, across the transition from compact $y$ (where Taylor expansion applies) to mesoscopic and macroscopic $y$ (where $(y - x)^{-c/N}$ drifts by $\frac{c}{N}\log y$ while the oscillatory cancellation of $g_N$ transitions into Gaussian-like amplitude decay $(1 + x^2/N^2)^{-N/2} \approx e^{-x^2/(2N)}$).
+We bridge all scales seamlessly using the exact closed-form primitive
+\[
+  G_N(x) := \frac{N}{N - 1}\left(1 - \Bigl(1 + \frac{x^2}{N^2}\Bigr)^{-(N-1)/2} \cos\!\Bigl((N - 1)\arctan\frac{x}{N}\Bigr)\right), \qquad G_N'(x) = g_N(x),
+\]
+which satisfies $0 \le G_N(x) \le 3$ and $G_N(x) \ge 1 - \bigl(1 + \frac{x^2}{N^2}\bigr)^{-(N-1)/2}$ globally, decomposing $(0, \infty)$ into four overlapping regions:
+\begin{enumerate}[label=\textup{(\arabic*)},nosep]
+  \item $0 < y \le \pi$: direct pointwise positivity $g_N(x) \ge 0$;
+  \item $\pi \le y \le 48$: uniform $O(N^{-2} + \theta^2)$ first-order expansion and compactness at the seven zeros $2\pi, 4\pi, \dots, 14\pi \in [\pi, 48]$, using $2k^2\pi^2 - c J_k > 0$;
+  \item $48 \le y \le 6\sqrt{N\log N}$: integration by parts on $[0, y - 1]$ yields $|F_{N,\theta}(y) - G_N(y)| \le \theta(3\log y + 2)$, which is strictly dominated by $G_N(y) \ge 1 - e^{-y^2/(6N)}$ both for $y^2 \le 6N$ (since $\frac{y^2}{12} \ge 10(3\log y + 2)$ for all $y \ge 48$, explaining the cutoff $y = 48$) and for $6N < y^2 \le 36 N\log N$ (where $G_N(y) \ge 1 - e^{-1} > \frac{1}{2}$ while $\frac{c}{N}(3\log y + 2) = O(N^{-1}\log N)$);
+  \item $y \ge 6\sqrt{N\log N}$: splitting at $y/2$ puts a strictly positive mass $\ge \frac{1}{2}(y/2)^{-\theta}$ on $[0, y/2]$ via integration by parts, while the rapid algebraic/Gaussian decay $(1 + y^2/(4N^2))^{-N/2}$ suppresses the $[y/2, y]$ tail below $\frac{1}{4}(y/2)^{-\theta}$ in both subregimes $y \le 2N$ (where $(1 + \frac{9\log N}{N})^{-N/2} \le N^{-3/2}$) and $y > 2N$ (where $(1 + \frac{y^2}{4N^2})^{-N/2} \le (\frac{y}{2N})^{-N/2} \cdot 2^{-N/4}$).
+\end{enumerate}
+Conversely, for any $c > 2\pi^2 / J$, setting $\theta = \max\bigl(\frac{c}{N}, K \cdot 2^{-2n}\bigr)$ makes $F_{N,\theta}(2\pi) \le -10 \cdot 2^{-2n}$, which dominates the $j \ge 2$ harmonic tail $\le 9 \cdot 2^{-2n}$ in $\Psi_{n,m,\theta}(4\pi^2 / N)$ and forces $\Psi_{n,m,\theta}(4\pi^2 / N) < 0$.
+An elementary one-paragraph Post--Widder Gamma-moment lemma then exhibits a derivative index $k$ with $(-1)^k \frac{\mathrm{d}^k}{\mathrm{d}x^k}\bigl[x^{N - 2 + \theta} f_{n,m}(x)\bigr]_{x = k / t_0} < 0$, avoiding Bernstein's theorem altogether.
+
+Sections~\ref{sec:laplace}--\ref{sec:assembly} follow the exact six-section structure of \texttt{Arxiv261033699.lean}, and Section~\ref{sec:lean} summarizes the formal verification and declaration alignment.
+
+\section{Laplace Transforms, Degree Bounds, and Post--Widder Concentration}\label{sec:laplace}
+
+For a measurable function $\phi : (0, \infty) \to \R$, write $\mathcal{L}\phi(x) := \int_0^{\infty} \phi(t) e^{-xt}\dd t$ (\leandecl{laplace}{75}).
+We say that $\phi$ satisfies the \emph{Laplace integrability condition} (\leandecl{LaplaceBound}{81}) if $\phi$ is almost everywhere strongly measurable on $(0, \infty)$ and $t \mapsto t^k |\phi(t)| e^{-at}$ is integrable on $(0, \infty)$ for every $k \in \N$ and $a > 0$; in particular this holds whenever $|\phi(t)| \le C(1 + t^p)$ on $(0, \infty)$ for some $C \ge 0$ and $p \in \N$, using the exact Gamma moment $\int_0^{\infty} t^k e^{-at}\dd t = k! / a^{k+1}$ for $a > 0$.
+
+\begin{lemma}[Sufficiency and closure for $\CM$; \leandecl{neg\_\allowbreak{}one\_\allowbreak{}pow\_\allowbreak{}iteratedDeriv\_\allowbreak{}laplace}{206}, \leandecl{completelyMonotone\_\allowbreak{}of\_\allowbreak{}eqOn\_\allowbreak{}laplace}{216}, \leandecl{completelyMonotone\_\allowbreak{}rpow\_\allowbreak{}neg}{226}, \leandecl{completelyMonotone\_\allowbreak{}mul}{254}]\label{lem:cm-basic}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item If $\phi$ satisfies \texttt{LaplaceBound}, then $\mathcal{L}\phi \in C^{\infty}(0, \infty)$ and for every $j \in \N$ and $x > 0$,
+  \[
+    (-1)^j (\mathcal{L}\phi)^{(j)}(x) = \int_0^{\infty} t^j \phi(t) e^{-xt}\dd t.
+  \]
+  Hence if $f(x) = \mathcal{L}\phi(x)$ for all $x > 0$ and $\phi(t) \ge 0$ for all $t > 0$, then $f \in \CM$.
+  \item For every $\alpha > 0$, $x \mapsto x^{-\alpha}$ belongs to $\CM$; and if $f, g \in \CM$, then $fg \in \CM$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(i) For any $x > 0$ and $y \in (x/2, \infty)$, $\bigl|\frac{\partial}{\partial y}\bigl[(-t)^k \phi(t) e^{-yt}\bigr]\bigr| \le t^{k+1}|\phi(t)| e^{-(x/2)t}$, which is integrable on $(0, \infty)$.
+Dominated differentiation under the integral sign gives $\frac{\mathrm{d}}{\mathrm{d}x}\int_0^{\infty} (-t)^k \phi(t) e^{-xt}\dd t = \int_0^{\infty} (-t)^{k+1}\phi(t) e^{-xt}\dd t$, whence induction on $j$ proves both smoothness on $(0, \infty)$ and the derivative identity.
+Since $(0, \infty)$ is open, any $f$ agreeing with $\mathcal{L}\phi$ on $(0, \infty)$ has the same iterated derivatives on $(0, \infty)$, and $\phi \ge 0$ makes each integrand nonnegative.
+
+(ii) On $(0, \infty)$, $(-1)^j \frac{\mathrm{d}^j}{\mathrm{d}x^j}(x^{-\alpha}) = \bigl[\prod_{i=0}^{j-1}(\alpha + i)\bigr] x^{-\alpha - j} > 0$.
+For $f, g \in \CM$, the Leibniz rule gives $(-1)^j (fg)^{(j)}(x) = \sum_{i=0}^{j} \binom{j}{i}\bigl[(-1)^i f^{(i)}(x)\bigr]\bigl[(-1)^{j-i} g^{(j-i)}(x)\bigr] \ge 0$.
+\end{proof}
+
+\begin{lemma}[Degree comparison criteria; \leandecl{degreeCM\_\allowbreak{}le\_\allowbreak{}of\_\allowbreak{}not\_\allowbreak{}cm}{281}, \leandecl{degreeCM\_\allowbreak{}ge\_\allowbreak{}of\_\allowbreak{}cm}{294}]\label{lem:deg-cmp}
+Let $f \in \CM$ and define $S(f) := \{\rho \ge 0 : x^{\rho} f(x) \in \CM\}$, so $\dcm(f) = \sup S(f)$ and $0 \in S(f)$.
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item If $\rho_0 \ge 0$ and $x^{\rho_0} f(x) \notin \CM$, then every $\rho \in S(f)$ satisfies $\rho \le \rho_0$, so $S(f)$ is bounded above and $\dcm(f) \le \rho_0$.
+  \item If $0 \le \rho \le \rho_1$, $x^{\rho} f(x) \in \CM$, and $x^{\rho_1} f(x) \notin \CM$, then $S(f)$ is nonempty and bounded above (by $\rho_1$), and $\dcm(f) \ge \rho$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+If $\rho > \rho_0$ and $x^{\rho} f(x) \in \CM$, then by Lemma~\ref{lem:cm-basic}(ii) the product $x^{-(\rho - \rho_0)} \cdot x^{\rho} f(x) = x^{\rho_0} f(x)$ on $(0, \infty)$ belongs to $\CM$, contradicting the hypothesis.
+This proves $\rho \le \rho_0$ for all $\rho \in S(f)$, giving both~(i) and~(ii).
+\end{proof}
+
+The following elementary Post--Widder lemma turns a single negative value of a linearly bounded continuous density into failure of complete monotonicity, bypassing Bernstein's inversion theorem.
+
+\begin{lemma}[Elementary Post--Widder negativity test; \leandecl{not\_\allowbreak{}completelyMonotone\_\allowbreak{}of\_\allowbreak{}neg\_\allowbreak{}density}{311}]\label{lem:post-widder}
+Suppose $\Psi : \R \to \R$ is continuous on $(0, \infty)$ and satisfies $|\Psi(t)| \le M(1 + t)$ for all $t > 0$ (with $M \ge 0$), and $f(x) = \mathcal{L}\Psi(x)$ for all $x > 0$.
+If there exists $t_0 > 0$ such that $\Psi(t_0) < 0$, then $f \notin \CM$.
+\end{lemma}
+
+\begin{proof}
+Set $\eta := -\Psi(t_0)/2 > 0$.
+By continuity at $t_0$, pick $\delta \in (0, t_0/2)$ such that $\Psi(t) < -\eta$ whenever $|t - t_0| < \delta$.
+Setting $B := (M + \eta)/\delta^2 > 0$, we have the global polynomial majorant
+\begin{equation}\label{eq:pw-maj}
+  \Psi(t) \;\le\; -\eta + B(t - t_0)^2(1 + t) \qquad \text{for all } t > 0:
+\end{equation}
+if $|t - t_0| < \delta$ then $\Psi(t) < -\eta \le -\eta + B(t - t_0)^2(1 + t)$, while if $|t - t_0| \ge \delta$ then $(t - t_0)^2/\delta^2 \ge 1$ and $1 + t > 1$, so $-\eta + B(t - t_0)^2(1 + t) \ge -\eta + (M + \eta)(1 + t) > M(1 + t) \ge \Psi(t)$.
+
+For each integer $k \ge 1$, put $a_k := k / t_0 > 0$ and define the normalized Gamma probability weight $Z_k := \int_0^{\infty} t^k e^{-a_k t}\dd t = k!\, a_k^{-(k+1)} > 0$.
+The normalized moments $\mu_{k, r} := Z_k^{-1}\int_0^{\infty} t^{k+r} e^{-a_k t}\dd t$ for $r = 0, 1, 2, 3$ equal
+\[
+  \mu_{k, 0} = 1, \quad
+  \mu_{k, 1} = \frac{k + 1}{k}\, t_0, \quad
+  \mu_{k, 2} = \frac{(k + 1)(k + 2)}{k^2}\, t_0^2, \quad
+  \mu_{k, 3} = \frac{(k + 1)(k + 2)(k + 3)}{k^3}\, t_0^3.
+\]
+Multiplying~\eqref{eq:pw-maj} by $Z_k^{-1} t^k e^{-a_k t} > 0$, integrating over $(0, \infty)$, and applying Lemma~\ref{lem:cm-basic}(i) gives
+\[
+  Z_k^{-1} (-1)^k f^{(k)}(a_k)
+  \;\le\; -\eta + B\bigl[(\mu_{k, 2} - 2 t_0 \mu_{k, 1} + t_0^2) + (\mu_{k, 3} - 2 t_0 \mu_{k, 2} + t_0^2 \mu_{k, 1})\bigr].
+\]
+Direct algebraic simplification evaluates the two bracketed combinations to $\frac{k + 2}{k^2}\, t_0^2$ and $\frac{(k + 1)(k + 6)}{k^3}\, t_0^3$, both converging to $0$ as $k \to \infty$ (as $O(k^{-1})$).
+Choosing $k$ sufficiently large forces $(-1)^k f^{(k)}(a_k) < 0$, so $f \notin \CM$.
+\end{proof}
+
+\section{Binet's Second Formula and Truncated Stirling Remainders}\label{sec:binet}
+
+For each $n \in \N$ and $t \in \R$, define the truncated Binet kernel (\leandecl{binetKernel}{486})
+\begin{equation}\label{eq:Kn}
+  K_n(t) := 2 \sum_{j=1}^{\infty} \frac{t^{2n}}{(2\pi j)^{2n}\bigl(t^2 + (2\pi j)^2\bigr)}.
+\end{equation}
+For all $t \in \R$, the $j$-th summand is nonnegative and bounded by $\frac{t^{2n}}{(2\pi)^{2n + 2} j^{2n + 2}}$, so the series converges uniformly on bounded intervals and yields $0 \le K_n(t) \le \frac{2 t^{2n}}{(2\pi)^{2n + 2}}\sum_{j=1}^{\infty} j^{-2}$ (\leandecl{binetKernel\_\allowbreak{}nonneg}{511}, \leandecl{binetKernel\_\allowbreak{}le}{518}); in particular $K_n$ and $t \mapsto t^m K_n(t)$ are continuous and satisfy \texttt{LaplaceBound}.
+
+\begin{proposition}[Stirling remainders as Laplace transforms; \leandecl{remainder\_\allowbreak{}eq\_\allowbreak{}laplace}{1156}, \leandecl{deriv\_\allowbreak{}remainder\_\allowbreak{}eq\_\allowbreak{}laplace}{1227}]\label{prop:binet}
+For all integers $n, m \ge 0$ and every $x > 0$,
+\[
+  R_n(x) = \int_0^{\infty} K_n(t)\, e^{-xt}\dd t
+  \qquad \text{and} \qquad
+  f_{n,m}(x) = (-1)^m R_n^{(m)}(x) = \int_0^{\infty} t^m K_n(t)\, e^{-xt}\dd t.
+\]
+In particular, $f_{n,m} \in \CM$ for all $n, m \ge 0$.
+\end{proposition}
+
+\begin{proof}
+\emph{Step 1 ($n = 0$ kernel identity; \leandecl{binetKernel\_\allowbreak{}zero\_\allowbreak{}identity}{635}).}
+For $u \in [0, 1]$, the second Bernoulli Fourier series gives $\sum_{j=1}^{\infty} \frac{\cos(2\pi j u)}{(2\pi j)^2} = \frac{1}{2} B_2(u) = \frac{1}{4}\bigl(u^2 - u + \frac{1}{6}\bigr)$.
+For $t > 0$, two integrations by parts evaluate $\int_0^1 \cos(2\pi j u)\, t e^{-tu}\dd u = \frac{t^2(1 - e^{-t})}{t^2 + (2\pi j)^2}$ and $\int_0^1 \frac{1}{4}\bigl(u^2 - u + \frac{1}{6}\bigr) t e^{-tu}\dd u = \frac{1 - e^{-t}}{24} - \frac{1}{2 t^2}\bigl[\frac{t}{2}(1 + e^{-t}) - (1 - e^{-t})\bigr]$.
+Using $\frac{t^2}{(2\pi j)^2(t^2 + (2\pi j)^2)} = \frac{1}{(2\pi j)^2} - \frac{1}{t^2 + (2\pi j)^2}$ and $\sum_{j=1}^{\infty} \frac{1}{(2\pi j)^2} = \frac{1}{24}$ yields the classical partial-fraction identity
+\[
+  K_0(t) = 2\sum_{j=1}^{\infty} \frac{1}{t^2 + (2\pi j)^2}
+  = \frac{1}{t}\left(\frac{1}{e^t - 1} - \frac{1}{t} + \frac{1}{2}\right) \qquad (t > 0),
+\]
+i.e., $t^2(1 - e^{-t}) K_0(t) = \frac{t}{2}(1 + e^{-t}) - (1 - e^{-t})$.
+
+\emph{Step 2 (Difference equation and $R_0 = \mathcal{L} K_0$; \leandecl{laplace\_\allowbreak{}binetKernel\_\allowbreak{}zero\_\allowbreak{}diff}{803}, \leandecl{remainder\_\allowbreak{}zero\_\allowbreak{}eq\_\allowbreak{}laplace}{1015}).}
+Set $D(x) := \mathcal{L} K_0(x) - \mathcal{L} K_0(x + 1) = \int_0^{\infty} (1 - e^{-t}) K_0(t) e^{-xt}\dd t$ and $H(x) := \bigl(x + \frac{1}{2}\bigr)\log\bigl(1 + \frac{1}{x}\bigr) - 1$ for $x > 0$.
+Differentiating twice via Lemma~\ref{lem:cm-basic}(i) and Step~1 gives
+\[
+  D''(x) = \int_0^{\infty} \left[\frac{t}{2}(1 + e^{-t}) - (1 - e^{-t})\right] e^{-xt}\dd t
+  = \frac{1}{2x^2} + \frac{1}{2(x + 1)^2} - \frac{1}{x} + \frac{1}{x + 1} = H''(x).
+\]
+Since $D(x), D'(x), H(x), H'(x) \to 0$ as $x \to \infty$, integrating twice from $\infty$ gives $D(x) = H(x)$ for all $x > 0$.
+Consequently, $g(x) := \exp\bigl((x - \frac{1}{2})\log x - x + \frac{1}{2}\log(2\pi) + \mathcal{L} K_0(x)\bigr)$ satisfies the functional equation $g(x + 1) = x\, g(x)$ and $\log g$ is convex on $(0, \infty)$ (as $(\log g)''(x) = \frac{1}{x} + \frac{1}{2x^2} + (\mathcal{L} K_0)''(x) > 0$), while Stirling's formula and $\mathcal{L} K_0(x) = O(x^{-1})$ fix the normalization $g(1) = 1$.
+By the Bohr--Mollerup theorem, $g(x) = \Gamma(x)$, proving $R_0(x) = \mathcal{L} K_0(x)$ for all $x > 0$.
+
+\emph{Step 3 (Induction on $n$ and differentiation).}
+For every $k \ge 1$ and $t > 0$, summing the identity $\frac{t^{2k - 2}}{(2\pi j)^{2k - 2}(t^2 + (2\pi j)^2)} + \frac{t^{2k}}{(2\pi j)^{2k}(t^2 + (2\pi j)^2)} = \frac{t^{2k - 2}}{(2\pi j)^{2k}}$ over all $j \ge 1$ produces
+\[
+  K_{k-1}(t) + K_k(t) = 2 t^{2k - 2} \sum_{j=1}^{\infty} \frac{1}{(2\pi j)^{2k}}
+  = \frac{(-1)^{k-1} B_{2k}}{(2k)!}\, t^{2k - 2}
+\]
+by Euler's formula $\zeta(2k) = \frac{(-1)^{k-1}(2\pi)^{2k} B_{2k}}{2\,(2k)!}$.
+Applying $\mathcal{L}$ and $\int_0^{\infty} t^{2k-2} e^{-xt}\dd t = \frac{(2k - 2)!}{x^{2k - 1}}$ yields $\mathcal{L} K_k(x) = -\mathcal{L} K_{k-1}(x) + \frac{(-1)^{k-1} B_{2k}}{2k(2k - 1)x^{2k - 1}}$, whence $\mathcal{L} K_n(x) = R_n(x)$ by induction from $n = 0$.
+Finally, applying Lemma~\ref{lem:cm-basic}(i) of order $m$ to $R_n = \mathcal{L} K_n$ yields $f_{n,m}(x) = \mathcal{L}(t^m K_n)(x)$ and $f_{n,m} \in \CM$.
+\end{proof}
+
+\section{The Exact Riemann--Liouville Fractional Laplace Kernel}\label{sec:kernel}
+
+To represent $x^{2n + m - 2 + \theta} f_{n,m}(x)$ as a Laplace transform for $\theta \in (0, 1)$, we transform the rational Binet modes $\frac{t^N}{t^2 + (2\pi j)^2}$ ($N := 2n + m \ge 2$) using the auxiliary trigonometric functions (\leandecl{hSin}{1243}, \leandecl{hCos}{1246})
+\[
+  h_k(s) := (1 + s^2)^{-k/2} \sin(k\arctan s), \qquad c_k(s) := (1 + s^2)^{-k/2} \cos(k\arctan s).
+\]
+Writing $s = \tan\varphi$ shows $h_k(s) = \mathrm{Im}\bigl((1 + is)^{-k}\bigr)$ and $c_k(s) = \mathrm{Re}\bigl((1 + is)^{-k}\bigr)$, so differentiation gives the exact ladder relations $h_k'(s) = k\, c_{k+1}(s)$ and $c_k'(s) = -k\, h_{k+1}(s)$, with $|h_k(s)|, |c_k(s)| \le (1 + s^2)^{-k/2} \le 1$.
+
+\begin{lemma}[Rational-to-oscillatory Laplace identity; \leandecl{laplace\_\allowbreak{}rat\_\allowbreak{}eq\_\allowbreak{}hSin}{1449}]\label{lem:hsin}
+For every integer $N \ge 1$ and every $y > 0$,
+\begin{equation}\label{eq:rat-hsin}
+  y^{N - 1} \int_0^{\infty} \frac{s^N}{1 + s^2}\, e^{-ys}\dd s
+  = (N - 1)! \int_0^{\infty} h_N(s)\, e^{-ys}\dd s.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Denote the left- and right-hand sides of~\eqref{eq:rat-hsin} by $L_N(y)$ and $R_N(y)$.
+Using $\frac{s^{N+2}}{1 + s^2} = s^N - \frac{s^N}{1 + s^2}$ and $\int_0^{\infty} s^N e^{-ys}\dd s = \frac{N!}{y^{N+1}}$, the left-hand side satisfies the two-step recurrence $L_{N+2}(y) = N! - y^2 L_N(y)$.
+On the right-hand side, integrating by parts twice using $h_{N+2} = -\frac{1}{N + 1} c_{N+1}'$, $c_{N+1}(0) = 1$, $c_{N+1} = \frac{1}{N} h_N'$, and $h_N(0) = 0$ gives
+\[
+  R_{N+2}(y) = N!\, c_{N+1}(0) - N!\, y \int_0^{\infty} c_{N+1}(s) e^{-ys}\dd s
+  = N! - y^2 R_N(y).
+\]
+It remains to check the base cases $N = 1$ and $N = 2$.
+For $N = 1$, $h_1(s) = \frac{s}{1 + s^2}$, so $L_1(y) = R_1(y)$ is tautological.
+For $N = 2$, $h_2(s) = \frac{2s}{(1 + s^2)^2} = -\frac{\mathrm{d}}{\mathrm{d}s}\bigl(\frac{1}{1 + s^2}\bigr)$, so one integration by parts yields $R_2(y) = 1 - y \int_0^{\infty} \frac{e^{-ys}}{1 + s^2}\dd s = y \int_0^{\infty} \bigl(1 - \frac{1}{1 + s^2}\bigr) e^{-ys}\dd s = L_2(y)$.
+Strong induction on $N$ proves~\eqref{eq:rat-hsin} for all $N \ge 1$.
+\end{proof}
+
+For each integer $N \ge 1$ and $\theta \in (0, 1)$, define the rescaled integrand $g_N(x) := h_N(x/N)$, its primitive $G_N$ (\leandecl{gPrim}{1554}), and its Riemann--Liouville fractional integral $F_{N,\theta}$ (\leandecl{fracKernel}{1557}) by
+\begin{align}
+  G_N(x) &:= \frac{N}{N - 1}\bigl(1 - c_{N-1}(x/N)\bigr)
+  = \frac{N}{N - 1}\left(1 - \Bigl(1 + \frac{x^2}{N^2}\Bigr)^{-(N-1)/2} \cos\!\Bigl((N - 1)\arctan\frac{x}{N}\Bigr)\right), \label{eq:GN} \\
+  F_{N,\theta}(y) &:= \int_0^y (y - x)^{-\theta} g_N(x)\dd x \qquad (y > 0). \label{eq:FN}
+\end{align}
+From $c_{N-1}' = -(N - 1) h_N$ we have $G_N'(x) = g_N(x)$ for $N \ge 2$ and $G_N(0) = 0$ (\leandecl{gPrim\_\allowbreak{}zero}{1584}).
+Since $|c_{N-1}(x/N)| \le \bigl(1 + \frac{x^2}{N^2}\bigr)^{-(N-1)/2} \le 1$, we obtain immediately (\leandecl{gPrim\_\allowbreak{}bounds}{1587}, \leandecl{gPrim\_\allowbreak{}ge}{1597}):
+\begin{equation}\label{eq:GN-bounds}
+  0 \le G_N(x) \le 3 \quad (N \ge 4,\; x \in \R),
+  \qquad
+  G_N(x) \ge 1 - \Bigl(1 + \frac{x^2}{N^2}\Bigr)^{-(N-1)/2} \quad (N \ge 2,\; x \in \R).
+\end{equation}
+
+\begin{proposition}[Fractional Laplace representation; \leandecl{psiDensity}{1940}, \leandecl{psiDensity\_\allowbreak{}linear\_\allowbreak{}bound}{1971}, \leandecl{rpow\_\allowbreak{}mul\_\allowbreak{}deriv\_\allowbreak{}remainder\_\allowbreak{}eq\_\allowbreak{}laplace}{2068}]\label{prop:frac-laplace}
+Let $n \ge 1$, $m \ge 0$, $N := 2n + m$ (so $N \ge 2$), and $\theta \in (0, 1)$. For $t > 0$, define
+\begin{equation}\label{eq:Psi}
+  \Psi_{n,m,\theta}(t) := \frac{2(N - 1)!\, N^{\theta - 1}}{\Gamma(1 - \theta)} \sum_{j=1}^{\infty} (2\pi j)^{-(2n + \theta)} F_{N,\theta}\!\left(\frac{N t}{2\pi j}\right).
+\end{equation}
+Then $\Psi_{n,m,\theta}$ is continuous on $(0, \infty)$, there exists $M \ge 0$ such that $|\Psi_{n,m,\theta}(t)| \le M(1 + t)$ for all $t > 0$, and for every $x > 0$,
+\[
+  x^{2n + m - 2 + \theta} f_{n,m}(x) = \int_0^{\infty} \Psi_{n,m,\theta}(t)\, e^{-xt}\dd t.
+\]
+\end{proposition}
+
+\begin{proof}
+Since $|g_N(x)| \le 1$, we have $|F_{N,\theta}(y)| \le \int_0^y (y - x)^{-\theta}\dd x = \frac{y^{1 - \theta}}{1 - \theta} \le \frac{1 + y}{1 - \theta}$ for all $y > 0$.
+Because $2n + \theta > 2$ (as $n \ge 1$ and $\theta > 0$), the $j$-th summand in~\eqref{eq:Psi} is majorized by $\frac{1}{1 - \theta}(2\pi)^{-(2n + \theta)} j^{-2} \bigl(1 + \frac{Nt}{2\pi}\bigr)$, giving uniform convergence on compact subsets of $(0, \infty)$, continuity of $\Psi_{n,m,\theta}$ (since $y \mapsto F_{N,\theta}(y)$ is continuous on $(0, \infty)$), and a linear growth bound $|\Psi_{n,m,\theta}(t)| \le M(1 + t)$.
+
+Now fix $x > 0$ and $j \ge 1$, and put $\omega_j := 2\pi j$ and $y := \omega_j x > 0$.
+Substituting $t = \omega_j s$ in the $j$-th mode of Proposition~\ref{prop:binet} and applying Lemma~\ref{lem:hsin} gives
+\[
+  x^{N - 2 + \theta} \int_0^{\infty} \frac{t^N}{\omega_j^{2n}(t^2 + \omega_j^2)}\, e^{-xt}\dd t
+  = \omega_j^{-(2n + \theta - 1)} (N - 1)!\, y^{\theta - 1} \int_0^{\infty} h_N(s)\, e^{-ys}\dd s.
+\]
+Rewrite $y^{\theta - 1} = \frac{1}{\Gamma(1 - \theta)} \int_0^{\infty} v^{-\theta} e^{-yv}\dd v$ (since $1 - \theta > 0$), convert the product into a double integral over $(0, \infty)^2$ by Fubini's theorem (absolute integrability follows from $|h_N| \le 1$ and $v^{-\theta} e^{-yv} \in L^1(0, \infty)$), and change variables via $u = s + v$ ($0 < s < u$):
+\[
+  y^{\theta - 1} \int_0^{\infty} h_N(s)\, e^{-ys}\dd s
+  = \frac{1}{\Gamma(1 - \theta)} \int_0^{\infty} \left(\int_0^u (u - s)^{-\theta} h_N(s)\dd s\right) e^{-yu}\dd u.
+\]
+Rescaling the inner integral by $x' = N s$ gives $\int_0^u (u - s)^{-\theta} h_N(s)\dd s = N^{\theta - 1} F_{N,\theta}(N u)$, and setting $t = \omega_j u$ (so $y u = x t$ and $\dd u = \omega_j^{-1}\dd t$) yields $\frac{N^{\theta - 1}}{\Gamma(1 - \theta)} \omega_j^{-1} \int_0^{\infty} F_{N,\theta}(N t / \omega_j) e^{-xt}\dd t$.
+Multiplying by $2(N - 1)!\, \omega_j^{-(2n + \theta - 1)}$ and interchanging $\sum_{j=1}^{\infty}$ with $\int_0^{\infty}$ by dominated convergence completes the proof.
+\end{proof}
+
+\section{The Constant $J$ and Uniform First-Order Expansion of $F_{N,\theta}$}\label{sec:expansion}
+
+For each integer $k \ge 1$, set (\leandecl{krasniqiJm}{2290})
+\[
+  J_k := \int_0^{2k\pi} \frac{1 - \cos w}{w}\dd w,
+\]
+so $J_1 = J$ (\leandecl{krasniqiJm\_\allowbreak{}one}{2293}).
+Also define the two smooth first-order coefficient functions (\leandecl{termA}{2588}, \leandecl{termB}{2591})
+\[
+  A(y) := \int_0^y \Bigl(-\frac{x^2}{2}\Bigr)\sin x\dd x,
+  \qquad
+  B(y) := \int_0^y \log(y - x)\sin x\dd x \qquad (y > 0).
+\]
+
+\begin{lemma}[Quantitative bounds on $J$, $L_*$, and $J_k$; \leandecl{krasniqiJ\_\allowbreak{}gt}{2379}, \leandecl{krasniqiJ\_\allowbreak{}pos}{2510}, \leandecl{limitConst\_\allowbreak{}pos}{2512}, \leandecl{limitConst\_\allowbreak{}lt\_\allowbreak{}ten}{2515}, \leandecl{krasniqiJm\_\allowbreak{}lt\_\allowbreak{}sq\_\allowbreak{}mul}{2535}]\label{lem:J-bounds}
+One has $J > \frac{79}{40} > 0$, $0 < L_* = \frac{2\pi^2}{J} < 10$, and for every integer $k \ge 2$,
+\begin{equation}\label{eq:Jk-subquad}
+  J_k < k^2 J \qquad \text{equivalently,} \qquad \frac{2\pi^2}{J} < \frac{2k^2\pi^2}{J_k}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Since $1 - \cos w \ge 0$ for all $w \in [0, 2\pi]$, summing rigorous lower bounds for $\frac{1 - \cos w}{w}$ on subintervals of $[0, 2\pi]$ (using the alternating Taylor polynomial $1 - \cos w \ge \frac{w^2}{2} - \frac{w^4}{24}$ and $1 - \cos w = 2\sin^2(w/2)$ with rational bounds on $\pi \in (3.1415, 3.1416)$) yields $J > \frac{79}{40} = 1.975$ (the true value being $J \approx 2.43765$).
+Since $2\pi^2 < 2 \cdot (3.1416)^2 < 19.75 = 10 \cdot \frac{79}{40}$, it follows that $0 < L_* = \frac{2\pi^2}{J} < 10$.
+
+For any $k \ge 2$, split $J_k$ at $w = 1$: on $[0, 1]$ we have $0 \le \frac{1 - \cos w}{w} \le \frac{w}{2}$, giving $\int_0^1 \frac{1 - \cos w}{w}\dd w \le \frac{1}{4}$; on $[1, 2k\pi]$ we have $0 \le 1 - \cos w \le 2$, giving $\int_1^{2k\pi} \frac{1 - \cos w}{w}\dd w \le 2\log(2k\pi)$.
+Thus $J_k \le \frac{1}{4} + 2\log(2k\pi)$.
+For $k = 2$, $\frac{1}{4} + 2\log(4\pi) < \frac{1}{4} + 2 \cdot 2.6 = 5.45 < 7.9 = 4 \cdot \frac{79}{40} < 4 J$, and since $k \mapsto \frac{79}{40} k^2 - \bigl(\frac{1}{4} + 2\log(2k\pi)\bigr)$ is strictly increasing for $k \ge 2$ (its derivative $\frac{79}{20} k - \frac{2}{k}$ is strictly positive), we obtain $J_k < \frac{79}{40} k^2 < k^2 J$ for every $k \ge 2$.
+\end{proof}
+
+\begin{lemma}[Values of $A$ and $B$ at $2k\pi$; \leandecl{termA\_\allowbreak{}two\_\allowbreak{}mul\_\allowbreak{}pi}{2599}, \leandecl{termB\_\allowbreak{}two\_\allowbreak{}mul\_\allowbreak{}pi}{2756}]\label{lem:AB}
+For every integer $k \ge 1$, $A(2k\pi) = 2k^2\pi^2$ and $B(2k\pi) = J_k$.
+\end{lemma}
+
+\begin{proof}
+Differentiation verifies $\frac{\mathrm{d}}{\mathrm{d}x}\bigl[\bigl(\frac{x^2}{2} - 1\bigr)\cos x - x\sin x\bigr] = -\frac{x^2}{2}\sin x$, so evaluating between $0$ and $2k\pi$ yields $A(2k\pi) = \bigl(\frac{(2k\pi)^2}{2} - 1\bigr) - (-1) = 2k^2\pi^2$.
+For $B(2k\pi)$, substituting $w = 2k\pi - x$ gives $B(2k\pi) = -\int_0^{2k\pi} \log w \sin w\dd w$ (since $\sin(2k\pi - w) = -\sin w$).
+On $[\varepsilon, 2k\pi]$ ($\varepsilon \in (0, 1)$), integrating by parts with $u(w) = \log w$ and $v(w) = 1 - \cos w$ yields
+\[
+  -\int_{\varepsilon}^{2k\pi} \log w \sin w\dd w
+  = -\bigl[(1 - \cos w)\log w\bigr]_{\varepsilon}^{2k\pi} + \int_{\varepsilon}^{2k\pi} \frac{1 - \cos w}{w}\dd w.
+\]
+The upper boundary term vanishes because $1 - \cos(2k\pi) = 0$, while the lower boundary term $(1 - \cos\varepsilon)\log\varepsilon = O(\varepsilon^2 |\log\varepsilon|)$ tends to $0$ as $\varepsilon \downarrow 0$; letting $\varepsilon \downarrow 0$ yields $B(2k\pi) = J_k$.
+\end{proof}
+
+\begin{proposition}[Uniform compact-range expansion; \leandecl{fracKernel\_\allowbreak{}uniform\_\allowbreak{}approx}{3096}]\label{prop:approx}
+There exists an absolute constant $C_0 > 0$ such that for every integer $N \ge 50$, every $\theta \in (0, \frac{1}{4})$, and every $y \in (0, 48]$,
+\begin{equation}\label{eq:approx}
+  \left|F_{N,\theta}(y) - \left((1 - \cos y) + \frac{A(y)}{N} - \theta B(y)\right)\right|
+  \;\le\; C_0\!\left(\frac{1}{N^2} + \theta^2\right).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Fix $N \ge 50$, $\theta \in (0, \frac{1}{4})$, and $y \in (0, 48]$, and write $r_N(x) := g_N(x) - \sin x - \bigl(-\frac{x^2}{2N}\bigr)\sin x$ and $q_{\theta}(w) := w^{-\theta} - 1 + \theta\log w$.
+For $x \in [0, 48]$ (so $0 \le x/N < 1$), expanding the amplitude $\bigl(1 + \frac{x^2}{N^2}\bigr)^{-N/2} = \exp\bigl(-\frac{N}{2}\log(1 + \frac{x^2}{N^2})\bigr) = 1 - \frac{x^2}{2N} + O(N^{-2})$ (using $|\log(1 + u) - u| \le \frac{u^2}{2}$ and $|e^{-v} - 1 + v| \le \frac{v^2}{2}$ for $u, v \ge 0$) and the phase $N\arctan(x/N) = x + O(N^{-2})$ (using $|\arctan u - u| \le \frac{u^3}{3}$ and $|\sin\alpha - \sin\beta| \le |\alpha - \beta|$) gives $|r_N(x)| \le C_1 / N^2$ for an explicit constant $C_1$ independent of $N$ and $x \in [0, 48]$.
+For $w \in (0, 48]$ and $\theta \in (0, \frac{1}{4})$, applying $|e^z - 1 - z| \le \frac{z^2}{2} e^{|z|}$ to $z = -\theta\log w$ yields
+\[
+  |q_{\theta}(w)| \;\le\; \frac{\theta^2}{2} (\log w)^2 \max(w^{-\theta}, w^{\theta})
+  \;\le\; \frac{\theta^2}{2} (\log w)^2 (w^{-1/4} + 48).
+\]
+Now decompose the integrand of $F_{N,\theta}(y)$ on $(0, y)$ as
+\begin{align*}
+  (y - x)^{-\theta} g_N(x)
+  &= \sin x + \frac{1}{N}\Bigl(-\frac{x^2}{2}\sin x\Bigr) - \theta \log(y - x)\sin x \\
+  &\quad + (y - x)^{-\theta} r_N(x)
+   + q_{\theta}(y - x)\Bigl(1 - \frac{x^2}{2N}\Bigr)\sin x
+   + \frac{\theta}{N}\log(y - x)\,\frac{x^2}{2}\sin x.
+\end{align*}
+The first three terms integrate to $(1 - \cos y) + \frac{A(y)}{N} - \theta B(y)$.
+Integrating the three remainder terms on $(0, y)$ with $y \le 48$:
+\begin{itemize}[nosep]
+  \item $\int_0^y (y - x)^{-\theta} |r_N(x)|\dd x \le \frac{C_1}{N^2}\cdot \frac{y^{1 - \theta}}{1 - \theta} \le \frac{4}{3}\cdot 49\, C_1\, N^{-2}$;
+  \item $\bigl|1 - \frac{x^2}{2N}\bigr| \le 1 + \frac{48^2}{100}$ on $[0, 48]$, and $\int_0^y (\log w)^2(w^{-1/4} + 48)\dd w \le \int_0^{48} (\log w)^2(w^{-1/4} + 48)\dd w < \infty$, bounding the second error by $C_2\, \theta^2$;
+  \item $\frac{\theta}{N} \le \frac{1}{2}(N^{-2} + \theta^2)$ and $\int_0^y |\log w|\cdot \frac{48^2}{2}\dd w \le \frac{48^2}{2}\int_0^{48} |\log w|\dd w < \infty$, bounding the cross term by $C_3(N^{-2} + \theta^2)$.
+\end{itemize}
+Combining the three estimates proves~\eqref{eq:approx}.
+\end{proof}
+
+\section{Four-Region Global Positivity of $F_{N, c/N}$}\label{sec:positivity}
+
+We now establish the decisive lower-bound theorem: for any fixed $c \in (0, L_*)$, the fractional integral $F_{N, c/N}(y)$ is nonnegative on the \emph{entire} positive half-line $(0, \infty)$ for all $N \ge N_0(c)$.
+
+\begin{theorem}[Global eventual nonnegativity; \leandecl{fracKernel\_\allowbreak{}eventually\_\allowbreak{}nonneg}{3986}]\label{thm:positivity}
+For every $c \in (0, L_*)$, there exists an integer $N_0 \ge 4$ (depending only on $c$) such that for every integer $N \ge N_0$ and every $y > 0$,
+\[
+  F_{N, c/N}(y) = \int_0^y (y - x)^{-c/N} g_N(x)\dd x \;\ge\; 0.
+\]
+\end{theorem}
+
+Note first that $0 < c < L_* < 10$ by Lemma~\ref{lem:J-bounds}. We verify nonnegativity on each of four regions covering $(0, \infty)$ and take $N_0 := \max(N_1, N_2, N_3, N_4)$.
+
+\subsection*{Region 1: $0 < y \le \pi$ \textup{(}\leandecl{fracKernel\_\allowbreak{}nonneg\_\allowbreak{}region1}{3349}\textup{)}}
+For every $N \ge 1$, $\theta \in (0, 1)$, and $x \in (0, y)$ with $y \le \pi$, the elementary inequality $0 \le \arctan u \le u$ for $u = x/N \ge 0$ gives $0 \le N\arctan(x/N) \le x \le \pi$, so $\sin(N\arctan(x/N)) \ge 0$.
+Since $\bigl(1 + \frac{x^2}{N^2}\bigr)^{-N/2} > 0$ and $(y - x)^{-\theta} > 0$, the integrand of $F_{N,\theta}(y)$ is pointwise nonnegative on $(0, y)$, yielding $F_{N,\theta}(y) \ge 0$ for all $N \ge 1$.
+
+\subsection*{Region 2: $\pi \le y \le 48$ \textup{(}\leandecl{fracKernel\_\allowbreak{}nonneg\_\allowbreak{}region2}{3380}\textup{)}}
+Consider the continuous function $\Phi_c(y) := A(y) - c B(y)$ on the compact interval $[\pi, 48]$.
+The zero set $Z := \{y \in [\pi, 48] : 1 - \cos y = 0\}$ is the finite set $\{2k\pi : 1 \le k \le 7\}$ (as $14\pi < 44 < 48 < 16\pi$).
+For every $2k\pi \in Z$, Lemmas~\ref{lem:J-bounds} and~\ref{lem:AB} give
+\[
+  \Phi_c(2k\pi) = 2k^2\pi^2 - c J_k > 2k^2\pi^2 - \frac{2\pi^2}{J}\cdot k^2 J = 0
+\]
+(using $c < \frac{2\pi^2}{J}$ for $k = 1$, and $J_k < k^2 J$ together with $c < \frac{2\pi^2}{J}$ for $k \ge 2$).
+Hence $\eta_1 := \frac{1}{2}\min_{2k\pi \in Z} \Phi_c(2k\pi) > 0$, so $\Phi_c(y) \ge 2\eta_1$ on $Z$.
+Consequently, the compact subset $K_c := \{y \in [\pi, 48] : \Phi_c(y) \le \eta_1\}$ is disjoint from $Z$, so $1 - \cos y > 0$ everywhere on $K_c$; by compactness (if $K_c \ne \emptyset$), there exists $\eta_2 > 0$ such that $1 - \cos y \ge \eta_2$ for all $y \in K_c$.
+
+Choose $N_2 \ge \max(50, \lceil 4c \rceil + 1)$ so large that $C_0(1 + c^2)/N \le \eta_1$ and $\bigl(|\min_{[\pi, 48]} \Phi_c| + C_0(1 + c^2)\bigr)/N \le \eta_2$, where $C_0$ is the constant of Proposition~\ref{prop:approx}.
+For any $N \ge N_2$ (so $\theta = c/N \in (0, \frac{1}{4})$) and any $y \in [\pi, 48]$, Proposition~\ref{prop:approx} gives $F_{N, c/N}(y) \ge (1 - \cos y) + \frac{\Phi_c(y)}{N} - \frac{C_0(1 + c^2)}{N^2}$:
+\begin{itemize}[nosep]
+  \item if $\Phi_c(y) > \eta_1$, then $1 - \cos y \ge 0$ and $\frac{\Phi_c(y)}{N} - \frac{C_0(1 + c^2)}{N^2} > \frac{\eta_1 - C_0(1 + c^2)/N}{N} \ge 0$;
+  \item if $\Phi_c(y) \le \eta_1$, then $y \in K_c$, so $1 - \cos y \ge \eta_2 \ge \frac{-\Phi_c(y) + C_0(1 + c^2)/N}{N}$ and $F_{N, c/N}(y) \ge 0$.
+\end{itemize}
+
+\subsection*{Region 3: $48 \le y \le 6\sqrt{N\log N}$ \textup{(}\leandecl{abs\_\allowbreak{}fracKernel\_\allowbreak{}sub\_\allowbreak{}gPrim\_\allowbreak{}le}{3513}, \leandecl{fracKernel\_\allowbreak{}nonneg\_\allowbreak{}region3}{3633}\textup{)}}
+We first prove that for all $N \ge 4$, $\theta \in (0, \frac{1}{2})$, and $y \ge 2$,
+\begin{equation}\label{eq:ibp-reg3}
+  \bigl|F_{N,\theta}(y) - G_N(y)\bigr| \;\le\; \theta(3\log y + 2).
+\end{equation}
+Split $F_{N,\theta}(y) - G_N(y) = \int_0^y \bigl((y - x)^{-\theta} - 1\bigr) g_N(x)\dd x$ at $x = y - 1$.
+On $[0, y - 1]$, integrate by parts with $G_N' = g_N$ and $G_N(0) = 0$:
+\[
+  \int_0^{y-1} \bigl((y - x)^{-\theta} - 1\bigr) g_N(x)\dd x
+  = \bigl[(y - x)^{-\theta} - 1\bigr] G_N(x)\Big|_0^{y-1} - \theta \int_0^{y-1} (y - x)^{-\theta - 1} G_N(x)\dd x.
+\]
+Both boundary terms vanish (since $1^{-\theta} - 1 = 0$ and $G_N(0) = 0$), and $0 \le G_N(x) \le 3$ together with $(y - x)^{-\theta - 1} \le (y - x)^{-1}$ (as $y - x \ge 1$) bounds the modulus by $3\theta \int_0^{y-1} (y - x)^{-1}\dd x = 3\theta\log y$.
+On $[y - 1, y]$, we have $(y - x)^{-\theta} \ge 1$ and $|g_N(x)| \le 1$, so the modulus is at most $\int_0^1 (w^{-\theta} - 1)\dd w = \frac{\theta}{1 - \theta} \le 2\theta$ (as $\theta < \frac{1}{2}$). Adding the two pieces proves~\eqref{eq:ibp-reg3}.
+
+Next, for $N \ge 50$ and $48 \le y \le 6\sqrt{N\log N}$, we lower-bound $G_N(y)$ via~\eqref{eq:GN-bounds}.
+If $y \le N$, then $\log\bigl(1 + \frac{y^2}{N^2}\bigr) \ge \frac{y^2}{2 N^2}$ (since $\log(1 + u) \ge \frac{u}{2}$ for $u \in [0, 1]$) and $\frac{N - 1}{2}\cdot \frac{y^2}{2N^2} \ge \frac{y^2}{6N}$, giving $G_N(y) \ge 1 - e^{-y^2/(6N)}$ (and the right-hand side already satisfies $G_N(y) \ge 1 - 2^{-(N-1)/2} > \frac{1}{2}$ whenever $y > N$).
+Using $c < 10$ and $\theta = c/N < 10/N$:
+\begin{itemize}[nosep]
+  \item \emph{Subcase $y^2 \le 6N$:} since $1 - e^{-u} \ge \frac{u}{2}$ for $u \in [0, 1]$, we have $G_N(y) \ge \frac{y^2}{12 N}$. For $y = 48$, $\frac{48^2}{12} = 192 > 10(3\log 48 + 2) \approx 136.14$, and the derivative $\frac{y}{6} - \frac{30}{y}$ is strictly positive for all $y \ge 48$, so $\frac{y^2}{12 N} \ge \frac{10}{N}(3\log y + 2) > \theta(3\log y + 2)$.
+  \item \emph{Subcase $y^2 > 6N$:} then $G_N(y) \ge 1 - e^{-1} > \frac{1}{2}$, whereas $y \le 6\sqrt{N\log N} \le N$ (for large $N$) implies $\theta(3\log y + 2) \le \frac{10}{N}(3\log N + 2) \le \frac{1}{2}$ for all $N \ge N_3$.
+\end{itemize}
+In both subcases~\eqref{eq:ibp-reg3} implies $F_{N, c/N}(y) \ge G_N(y) - \theta(3\log y + 2) \ge 0$.
+
+\subsection*{Region 4: $y \ge 6\sqrt{N\log N}$ \textup{(}\leandecl{fracKernel\_\allowbreak{}region4\_\allowbreak{}head}{3734}, \leandecl{fracKernel\_\allowbreak{}region4\_\allowbreak{}tail}{3823}, \leandecl{fracKernel\_\allowbreak{}nonneg\_\allowbreak{}region4}{3936}\textup{)}}
+Assume $N \ge 120$ is large enough that $\theta = c/N < 10/N$ satisfies $3(1 - 2^{-\theta}) \le \frac{1}{4}$ and all asymptotic thresholds below, and split $F_{N,\theta}(y) = I_{\mathrm{head}} + I_{\mathrm{tail}}$ at $x = y/2$.
+
+\emph{Head integral on $[0, y/2]$:} Integrating by parts with $G_N' = g_N$, $G_N(0) = 0$, and $0 \le G_N(x) \le 3$ gives
+\begin{align*}
+  I_{\mathrm{head}}
+  &= (y/2)^{-\theta} G_N(y/2) - \theta \int_0^{y/2} (y - x)^{-\theta - 1} G_N(x)\dd x \\
+  &\ge (y/2)^{-\theta} G_N(y/2) - 3\bigl((y/2)^{-\theta} - y^{-\theta}\bigr)
+   = (y/2)^{-\theta}\bigl[G_N(y/2) - 3(1 - 2^{-\theta})\bigr].
+\end{align*}
+Since $(y/2)^2 \ge 9 N\log N$, we have $\bigl(1 + \frac{(y/2)^2}{N^2}\bigr)^{-(N-1)/2} \le \frac{1}{4}$ (both when $y/2 \le N$, where it is $\le e^{-9(N-1)(\log N)/(4N)} \le N^{-2} < \frac{1}{4}$, and when $y/2 > N$, where it is $\le 2^{-(N-1)/2} < \frac{1}{4}$), so $G_N(y/2) \ge \frac{3}{4}$ and hence $I_{\mathrm{head}} \ge \frac{1}{2}(y/2)^{-\theta}$.
+
+\emph{Tail integral on $[y/2, y]$:} For every $x \in [y/2, y]$, $|g_N(x)| \le \bigl(1 + \frac{y^2}{4 N^2}\bigr)^{-N/2}$, so
+\begin{align*}
+  |I_{\mathrm{tail}}|
+  &\le \Bigl(1 + \frac{y^2}{4 N^2}\Bigr)^{-N/2} \int_{y/2}^{y} (y - x)^{-\theta}\dd x \\
+  &= \Bigl(1 + \frac{y^2}{4 N^2}\Bigr)^{-N/2} \frac{(y/2)^{1 - \theta}}{1 - \theta}
+   = (y/2)^{-\theta}\cdot \frac{y/2}{1 - \theta}\Bigl(1 + \frac{y^2}{4 N^2}\Bigr)^{-N/2}.
+\end{align*}
+We check $\frac{y/2}{1 - \theta}\bigl(1 + \frac{y^2}{4N^2}\bigr)^{-N/2} \le \frac{1}{4}$:
+\begin{itemize}[nosep]
+  \item if $y \le 2N$, then $\frac{y^2}{4N^2} \in [\frac{9\log N}{N}, 1]$, so $\log\bigl(1 + \frac{y^2}{4N^2}\bigr) \ge \frac{y^2}{8N^2} \ge \frac{9\log N}{2N}$ and $\bigl(1 + \frac{y^2}{4N^2}\bigr)^{-N/2} \le N^{-9/4}$, whence $\frac{y/2}{1 - \theta}\bigl(1 + \frac{y^2}{4N^2}\bigr)^{-N/2} \le 2 N \cdot N^{-9/4} = 2 N^{-1/4} \le \frac{1}{4}$ for large $N$;
+  \item if $y > 2N$, setting $u := \frac{y}{2N} > 1$ gives $1 + u^2 \ge 2u$ by AM--GM, so $(1 + u^2)^{-N/2} \le (2u)^{-N/2} = 2^{-N/2} u^{-1} u^{-(N/2 - 1)} \le 2^{-N/2} u^{-1}$, and therefore $\frac{N u}{1 - \theta}(1 + u^2)^{-N/2} \le 2 N \cdot 2^{-N/2} \le \frac{1}{4}$ for all $N \ge 120$.
+\end{itemize}
+Thus $F_{N,\theta}(y) \ge I_{\mathrm{head}} - |I_{\mathrm{tail}}| \ge \bigl(\frac{1}{2} - \frac{1}{4}\bigr)(y/2)^{-\theta} > 0$, completing the proof of Theorem~\ref{thm:positivity}.
+
+\section{Uniform Upper Bound and Proof of the Main Theorems}\label{sec:assembly}
+
+The matching $m$-uniform upper bound balances the negative fundamental mode $F_{N,\theta}(2\pi)$ against the harmonic tail $\sum_{j=2}^{\infty} j^{-(2n + \theta)}$ at the probing point $t_0 := 4\pi^2 / N$.
+
+\begin{proposition}[Uniform negative density above $L_*$; \leandecl{psiDensity\_\allowbreak{}neg\_\allowbreak{}uniform}{4095}]\label{prop:upper}
+For every $c > L_* = \frac{2\pi^2}{J}$, there exist an integer $N_1 \ge 2$ and a constant $K > 0$ such that for all integers $n \ge N_1$ and $m \ge 0$, setting $N := 2n + m$ and $\theta := \max\bigl(\frac{c}{N}, K \cdot 2^{-2n}\bigr)$, one has $\theta \in (0, \frac{1}{4})$ and $\Psi_{n,m,\theta}(4\pi^2 / N) < 0$.
+\end{proposition}
+
+\begin{proof}
+Write $\alpha := \bigl(1 - \frac{L_*}{c}\bigr) J = \frac{(c - L_*) J}{c} > 0$ (so $c J - 2\pi^2 = c \alpha$), and set $K := \frac{20}{\alpha} > 0$.
+Choose $N_1 \ge 25$ large enough that for all $n \ge N_1$ and $m \ge 0$ (so $N = 2n + m \ge 50$), $\theta := \max\bigl(\frac{c}{N}, K \cdot 2^{-2n}\bigr) < \frac{1}{4}$ and $C_0\bigl(\frac{1}{N^2} + \theta^2\bigr) \le \frac{\alpha}{2}\,\theta$, where $C_0$ is the constant of Proposition~\ref{prop:approx} (since $\frac{1}{N} \le \frac{\theta}{c}$, we have $C_0(N^{-2} + \theta^2) \le C_0(c^{-2} + 1)\theta^2 \le \frac{\alpha}{2}\theta$ once $\theta$ is small).
+
+Evaluating Proposition~\ref{prop:approx} at $y = 2\pi \in (0, 48]$ and using $1 - \cos(2\pi) = 0$, $A(2\pi) = 2\pi^2$, and $B(2\pi) = J$ (Lemma~\ref{lem:AB}) together with $\frac{1}{N} \le \frac{\theta}{c}$ gives
+\begin{align*}
+  F_{N,\theta}(2\pi)
+  &\le \frac{2\pi^2}{N} - \theta J + C_0\!\left(\frac{1}{N^2} + \theta^2\right) \\
+  &\le -\theta\Bigl(J - \frac{2\pi^2}{c}\Bigr) + \frac{\alpha}{2}\,\theta
+   = -\frac{\alpha}{2}\,\theta
+   \le -\frac{\alpha K}{2}\, 2^{-2n} = -10 \cdot 2^{-2n}.
+\end{align*}
+Now evaluate~\eqref{eq:Psi} at $t_0 := \frac{4\pi^2}{N} > 0$, so that $\frac{N t_0}{2\pi j} = \frac{2\pi}{j}$.
+The strictly positive prefactor $\frac{2(N-1)!\, N^{\theta - 1}}{\Gamma(1 - \theta)} (2\pi)^{-(2n + \theta)}$ factors out, leaving the sum $F_{N,\theta}(2\pi) + \sum_{j=2}^{\infty} j^{-(2n + \theta)} F_{N,\theta}(2\pi / j)$.
+For each $j \ge 2$ and $\theta \in (0, \frac{1}{4})$, $|F_{N,\theta}(2\pi/j)| \le \frac{(2\pi/j)^{1 - \theta}}{1 - \theta} \le \frac{4}{3}(2\pi)^{1 - \theta} j^{-(1 - \theta)} < 9\, j^{-(1 - \theta)}$, so
+\begin{align*}
+  \left|\sum_{j=2}^{\infty} j^{-(2n + \theta)} F_{N,\theta}\!\left(\frac{2\pi}{j}\right)\right|
+  &\le 9 \sum_{j=2}^{\infty} j^{-(2n + 1)}
+   \le 9 \left(2^{-(2n + 1)} + \int_2^{\infty} u^{-(2n + 1)}\dd u\right) \\
+  &= 9\!\left(\frac{1}{2} + \frac{1}{2n}\right) 2^{-2n} < 9 \cdot 2^{-2n}.
+\end{align*}
+Therefore $F_{N,\theta}(2\pi) + \sum_{j=2}^{\infty} j^{-(2n + \theta)} F_{N,\theta}(2\pi/j) < (-10 + 9)\, 2^{-2n} = -2^{-2n} < 0$, and hence $\Psi_{n,m,\theta}(t_0) < 0$.
+\end{proof}
+
+\begin{proof}[Proof of Theorems~\ref{thm:sandwich}, \ref{thm:fixed}, and~\ref{thm:uniform}]
+Given $0 < c_1 < L_* < c_2$, let $N_0(c_1)$ be given by Theorem~\ref{thm:positivity} and let $(N_1(c_2), K)$ be given by Proposition~\ref{prop:upper}.
+Set $N_{\mathrm{all}} := \max(N_0(c_1), N_1(c_2), \lceil c_1 \rceil + 1) \ge 2$, and fix any $n \ge N_{\mathrm{all}}$ and $m \ge 0$, with $N := 2n + m \ge 2 N_{\mathrm{all}}$.
+Put $\theta_- := c_1 / N \in (0, 1)$ and $\theta_+ := \max\bigl(\frac{c_2}{N}, K \cdot 2^{-2n}\bigr) \in (0, \frac{1}{4})$, and set $\rho_{\pm} := (N - 2) + \theta_{\pm} > 0$.
+\begin{itemize}[nosep]
+  \item By Proposition~\ref{prop:upper}, Proposition~\ref{prop:frac-laplace}, and Lemma~\ref{lem:post-widder} (with $t_0 = 4\pi^2 / N$), $x^{\rho_+} f_{n,m}(x) \notin \CM$. Since $f_{n,m} \in \CM$ (Proposition~\ref{prop:binet}), Lemma~\ref{lem:deg-cmp}(i) gives $\dcm(f_{n,m}) \le \rho_+$, i.e., $\delta_{n,m} \le \theta_+$.
+  \item By Theorem~\ref{thm:positivity} (as $N \ge N_0(c_1)$), $F_{N, \theta_-}(y) \ge 0$ for all $y > 0$, so every term of~\eqref{eq:Psi} is nonnegative and $\Psi_{n,m,\theta_-}(t) \ge 0$ for all $t > 0$. By Proposition~\ref{prop:frac-laplace} and Lemma~\ref{lem:cm-basic}(i), $x^{\rho_-} f_{n,m}(x) \in \CM$. Since $0 < \rho_- < \rho_+$ and $x^{\rho_+} f_{n,m}(x) \notin \CM$, Lemma~\ref{lem:deg-cmp}(ii) ensures non-emptiness and boundedness above of the admissible set and yields $\dcm(f_{n,m}) \ge \rho_-$, i.e., $\delta_{n,m} \ge \theta_- = \frac{c_1}{2n + m}$.
+\end{itemize}
+This proves~\eqref{eq:sandwich} and establishes Theorem~\ref{thm:sandwich}.
+
+For Theorem~\ref{thm:fixed}, fix $m \ge 0$ and any $\varepsilon > 0$; put $\eta := \min(\varepsilon/2, L_*/2) > 0$, $c_1 := L_* - \eta \in (0, L_*)$, and $c_2 := L_* + \eta > L_*$.
+Multiplying~\eqref{eq:sandwich} by $2n - 1 > 0$ gives, for all $n \ge N_{\mathrm{all}}$,
+\[
+  c_1\, \frac{2n - 1}{2n + m} \;\le\; (2n - 1)\delta_{n,m} \;\le\; \max\!\left(c_2\, \frac{2n - 1}{2n + m},\, (2n - 1) K \cdot 4^{-n}\right).
+\]
+As $n \to \infty$, $\frac{2n - 1}{2n + m} \to 1$ and $(2n - 1) K \cdot 4^{-n} \to 0 < L_* + \varepsilon$, while $L_* - \varepsilon < c_1$ and $c_2 < L_* + \varepsilon$; hence $|(2n - 1)\delta_{n,m} - L_*| < \varepsilon$ for all sufficiently large $n$.
+
+For Theorem~\ref{thm:uniform}, with the same $c_1, c_2$ and any $n \ge N_{\mathrm{all}}$, we have $\delta_{n,m} \le U_n := \max\bigl(\frac{c_2}{2n}, K \cdot 4^{-n}\bigr)$ for \emph{every} $m \ge 0$ (since $\frac{c_2}{2n + m} \le \frac{c_2}{2n}$), so $\{\delta_{n,m} : m \ge 0\}$ is bounded above by $U_n$ and contains $\delta_{n,0} \ge \frac{c_1}{2n}$.
+Hence $\frac{c_1}{2n} \le \sup_{m \ge 0}\delta_{n,m} \le U_n$, and multiplying by $2n - 1 > 0$ yields
+\[
+  c_1\, \frac{2n - 1}{2n} \;\le\; (2n - 1)\sup_{m \ge 0}\delta_{n,m} \;\le\; \max\!\left(c_2\, \frac{2n - 1}{2n},\, (2n - 1) K \cdot 4^{-n}\right).
+\]
+Since $\frac{2n - 1}{2n} \to 1$ and $(2n - 1) K \cdot 4^{-n} \to 0$, we conclude $\bigl|(2n - 1)\sup_{m \ge 0}\delta_{n,m} - L_*\bigr| < \varepsilon$ for all sufficiently large $n$.
+\end{proof}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+The complete proof is formalized in Lean~4 (\texttt{leanprover/lean4:v4.35.0-rc2}) over Mathlib in the single self-contained 4,515-line file \texttt{Arxiv261033699.lean}, resting on eleven targeted Mathlib modules (iterated derivatives, parametric differentiation under the integral, Bohr--Mollerup characterization of $\Gamma$, Stirling's formula, improper and interval integration by parts, Fubini's theorem, arctangent derivatives, rational bounds on $\pi$, and Euler's evaluation of $\zeta(2k)$).
+Table~\ref{tab:alignment} records the exact correspondence between the definitions and theorems of this paper and the declarations in \texttt{Arxiv261033699.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Alignment between paper results and declarations in \texttt{Arxiv261033699.lean}.}\label{tab:alignment}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.50\textwidth}r@{}}
+\toprule
+\textbf{Paper reference} & \textbf{Lean declaration (\texttt{Arxiv261033699.*})} & \textbf{Lines} \\
+\midrule
+Definition~\ref{def:main} & \texttt{CompletelyMonotone}, \texttt{degreeCM}, \texttt{remainder}, \texttt{fractionalExcess}, \texttt{krasniqiJ}, \texttt{limitConst} & 44--72 \\
+Lemma~\ref{lem:cm-basic} & \texttt{neg\_one\_pow\_iteratedDeriv\_laplace}, \texttt{completelyMonotone\_of\_eqOn\_laplace}, \texttt{completelyMonotone\_rpow\_neg}, \texttt{completelyMonotone\_mul} & 206--280 \\
+Lemma~\ref{lem:deg-cmp} & \texttt{degreeCM\_le\_of\_not\_cm}, \texttt{degreeCM\_ge\_of\_cm} & 281--310 \\
+Lemma~\ref{lem:post-widder} & \texttt{not\_completelyMonotone\_of\_neg\_density} & 311--472 \\
+Proposition~\ref{prop:binet} & \texttt{binetKernel}, \texttt{binetKernel\_zero\_identity}, \texttt{laplace\_binetKernel\_zero\_diff}, \texttt{remainder\_zero\_eq\_laplace}, \texttt{remainder\_eq\_laplace}, \texttt{deriv\_remainder\_eq\_laplace} & 486--1240 \\
+Lemma~\ref{lem:hsin} & \texttt{hSin}, \texttt{hCos}, \texttt{laplace\_rat\_eq\_hSin} & 1243--1553 \\
+Equations~\eqref{eq:GN}--\eqref{eq:GN-bounds} & \texttt{gPrim}, \texttt{fracKernel}, \texttt{gPrim\_zero}, \texttt{gPrim\_bounds}, \texttt{gPrim\_ge} & 1554--1620 \\
+Proposition~\ref{prop:frac-laplace} & \texttt{psiDensity}, \texttt{psiDensity\_linear\_bound}, \texttt{rpow\_mul\_deriv\_remainder\_eq\_laplace} & 1940--2284 \\
+Lemma~\ref{lem:J-bounds} & \texttt{krasniqiJm}, \texttt{krasniqiJ\_gt}, \texttt{limitConst\_pos}, \texttt{limitConst\_lt\_ten}, \texttt{krasniqiJm\_lt\_sq\_mul} & 2290--2587 \\
+Lemma~\ref{lem:AB}, Proposition~\ref{prop:approx} & \texttt{termA}, \texttt{termB}, \texttt{termA\_two\_mul\_pi}, \texttt{termB\_two\_mul\_pi}, \texttt{fracKernel\_uniform\_approx} & 2588--3308 \\
+Theorem~\ref{thm:positivity} (four regions) & \texttt{fracKernel\_nonneg\_region1}, \texttt{fracKernel\_nonneg\_region2}, \texttt{abs\_fracKernel\_sub\_gPrim\_le}, \texttt{fracKernel\_nonneg\_region3}, \texttt{fracKernel\_nonneg\_region4}, \texttt{fracKernel\_eventually\_nonneg} & 3349--4008 \\
+Proposition~\ref{prop:upper} & \texttt{psiDensity\_neg\_uniform} & 4095--4297 \\
+Theorem~\ref{thm:sandwich} & \texttt{fractionalExcess\_uniform\_bounds} & 4298--4350 \\
+Theorem~\ref{thm:fixed} & \texttt{arxiv\_2610\_33699} & 4355--4422 \\
+Theorem~\ref{thm:uniform} & \texttt{arxiv\_2610\_33699\_uniform} & 4427--4499 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The formalization uses zero \texttt{sorry}, zero \texttt{decide} or \texttt{native\_decide} tactics, zero \texttt{maxHeartbeats} overrides, and zero custom axioms, compiling with zero warnings under \texttt{warningAsError = true} and \texttt{weak.linter.\allowbreak{}mathlibStandardSet = true}.
+Both the \texttt{\#print axioms} guards (lines~4503--4515) and independent kernel verification via \texttt{comparator} against the standalone 60-line specification \texttt{Challenge.lean} verify that \texttt{arxiv\_\allowbreak{}2610\_\allowbreak{}33699} and \texttt{arxiv\_\allowbreak{}2610\_\allowbreak{}33699\_\allowbreak{}uniform} depend strictly on Lean's three standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+
+\section*{Acknowledgements}
+We thank Valmir Krasniqi for the preprint~\cite{Kra26} and the sharp questions posed in its Section~6, and the Mathlib community for maintaining the Lean~4 real-analysis, measure-theory, and special-functions libraries used in this formalization.
+
+\begin{thebibliography}{14}
+
+\bibitem{Alz97}
+H.~Alzer, \emph{On some inequalities for the gamma and psi functions}, Math. Comp. \textbf{66} (1997), no.~217, 373--389.
+
+\bibitem{AB06}
+H.~Alzer and C.~Berg, \emph{Some classes of completely monotonic functions, II}, Ramanujan J. \textbf{11} (2006), no.~2, 225--248.
+
+\bibitem{GQ12}
+B.-N. Guo and F.~Qi, \emph{A property of logarithmically absolutely monotonic functions and the logarithm of the gamma function}, J. Korean Math. Soc. \textbf{47} (2010), no.~6, 1331--1334; see also \emph{On the degree of the complete monotonicity of a function}, Appl. Math. Comput. \textbf{218} (2012), 9890--9897.
+
+\bibitem{Kou06}
+S.~Koumandos, \emph{Remarks on some completely monotonic functions}, J. Math. Anal. Appl. \textbf{324} (2006), no.~2, 1458--1461.
+
+\bibitem{Kou08}
+S.~Koumandos, \emph{Monotonicity of some functions involving the gamma and psi functions}, Math. Comp. \textbf{77} (2008), no.~264, 2261--2275.
+
+\bibitem{KP09}
+S.~Koumandos and H.~L. Pedersen, \emph{Completely monotonic functions of positive order and asymptotic expansions of the logarithm of Barnes double gamma function and Euler's gamma function}, J. Math. Anal. Appl. \textbf{355} (2009), no.~1, 33--40.
+
+\bibitem{Kra26}
+V.~Krasniqi, \emph{Noninteger completely monotonic degrees of Stirling remainders and their derivatives}, preprint (October~2026), \url{https://arxiv.org/abs/2610.33699v1}.
+
+\bibitem{MQ22}
+M.~Mahmoud and F.~Qi, \emph{Bounds for completely monotonic degrees of remainders in asymptotic expansions of the digamma function}, Math. Inequal. Appl. \textbf{25} (2022), no.~1, 291--306.
+
+\bibitem{MS01}
+K.~S. Miller and S.~G. Samko, \emph{Completely monotonic functions}, Integral Transform. Spec. Funct. \textbf{12} (2001), no.~4, 389--402.
+
+\bibitem{Qi20}
+F.~Qi, \emph{Completely monotonic degree of a function involving trigamma and tetragamma functions}, AIMS Math. \textbf{5} (2020), no.~4, 3391--3407.
+
+\bibitem{QL19}
+F.~Qi and A.-Q. Liu, \emph{Completely monotonic degrees for a difference between the logarithmic and psi functions}, J. Comput. Appl. Math. \textbf{361} (2019), 366--371.
+
+\bibitem{XC20}
+A.-M. Xu and Z.-D. Cen, \emph{Qi's conjectures on completely monotonic degrees of remainders of asymptotic formulas of di- and tri-gamma functions}, J. Inequal. Appl. \textbf{2020} (2020), Article~83.
+
+\bibitem{Zhu20}
+L.~Zhu, \emph{Completely monotonic degrees for a difference between the logarithmic and psi functions}, J. Comput. Appl. Math. \textbf{380} (2020), 112989.
+
+\end{thebibliography}
+
+\end{document}

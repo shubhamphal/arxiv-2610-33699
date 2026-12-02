@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Exact Universal Asymptotics of Fractional Completely Monotonic Degrees of Stirling Remainders (arXiv:2610.33699)"
+  description: >-
+    Unconditional Lean 4 formalization and companion AMS LaTeX paper
+    (paper/arxiv_2610_33699.tex) resolving both the second and third open
+    questions in Section 6 of Valmir Krasniqi, "Noninteger completely monotonic
+    degrees of Stirling remainders and their derivatives" (arXiv:2610.33699v1,
+    October 2026). For the fractional completely monotonic degree excess
+    delta_{n,m} = deg_cm((-1)^m R_n^{(m)}) - (2n + m - 2) of the sign-normalized
+    Stirling remainder R_n of log Gamma, proves that (2n - 1) delta_{n,m}
+    converges as n -> infinity for every fixed m >= 0 to the universal
+    m-independent limit 2 pi^2 / J (approximately 8.0976273566), where
+    J = integral_0^{2 pi} (1 - cos w) / w dw (approximately 2.4376533931), and
+    moreover (2n - 1) sup_{m >= 0} delta_{n,m} -> 2 pi^2 / J, closing Krasniqi's
+    asymptotic interval [3 / pi, 2 pi^2 / J] and determining the exact uniform
+    constant across all derivative orders simultaneously.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.CA", "math.FA"]
+  msc2020: ["33B15", "26A48", "41A60", "44A10", "26A33"]
+
+sources:
+  - title: "Exact Universal Asymptotics of the Fractional Completely Monotonic Degrees of Stirling Remainders and Their Derivatives"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/arxiv_2610_33699.tex"
+    relationship: "other"
+    note: "Original complete resolution of the second and third open questions in Section 6 of Krasniqi (arXiv:2610.33699v1), via an exact Riemann-Liouville fractional Laplace representation, four-region global positivity of the rescaled oscillatory kernel, and an elementary Post-Widder Gamma-moment concentration bound, with standalone AMS LaTeX paper (paper/arxiv_2610_33699.tex, paper/arxiv_2610_33699.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Noninteger completely monotonic degrees of Stirling remainders and their derivatives"
+    authors:
+      - "Valmir Krasniqi"
+    contributors:
+      - name: "Valmir Krasniqi"
+        role: "problem-proposer"
+    id: "arXiv:2610.33699v1"
+    type: "preprint"
+    location: "https://arxiv.org/abs/2610.33699v1"
+    relationship: "background"
+    note: "Source preprint (October 24, 2026) proving liminf_{n -> infty} (2n - 1) delta_{n,m} >= 3 / pi and limsup_{n -> infty} (2n - 1) sup_{m >= 0} delta_{n,m} <= 2 pi^2 / J and posing in Section 6 the convergence and limit identification of (2n - 1) delta_{n,m} for fixed m and the sharp uniform constant over all m >= 0."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "On some inequalities for the gamma and psi functions"
+    authors:
+      - "Horst Alzer"
+    id: "https://doi.org/10.1090/S0025-5718-97-00807-7"
+    type: "article"
+    location: "Mathematics of Computation 66 (1997), no. 217, 373-389"
+    relationship: "background"
+    note: "Classical complete monotonicity analysis of the sign-normalized Stirling remainders R_n(x) of log Gamma(x)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Completely monotonic functions of positive order and asymptotic expansions of the logarithm of Barnes double gamma function and Euler's gamma function"
+    authors:
+      - "Stamatis Koumandos"
+      - "Henrik L. Pedersen"
+    id: "https://doi.org/10.1016/j.jmaa.2009.01.042"
+    type: "article"
+    location: "Journal of Mathematical Analysis and Applications 355 (2009), no. 1, 33-40"
+    relationship: "background"
+    note: "Foundational work on higher-order complete monotonicity (polynomial multipliers x^p) of Stirling remainders."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained, unconditional proof of both the fixed-m exact
+    limit lim_{n -> infty} (2n - 1) delta_{n,m} = 2 pi^2 / J for every m >= 0
+    (Section 6, second open question of arXiv:2610.33699v1) and the sharp
+    uniform limit lim_{n -> infty} (2n - 1) sup_{m >= 0} delta_{n,m} = 2 pi^2 / J
+    (Section 6, third open question), established from first principles over 11
+    targeted Mathlib imports without invoking Bernstein's theorem.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system developing the uniform four-region Riemann-Liouville positivity proof and elementary Post-Widder concentration upper bound in Lean 4, with independent referee and comparator verification and companion LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 75 minutes end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from Section 6 of Krasniqi (arXiv:2610.33699v1); formalized over 11 minimal Mathlib imports with zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, and strictly standard axioms."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the sharp four-region lower-bound and uniform sandwich proof, wrote Arxiv261033699.lean, and prepared paper/arxiv_2610_33699.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator against a 60-line Challenge.lean (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim fidelity audit against equations (1)-(3), the main asymptotic theorem, and Section 6 of arXiv:2610.33699v1 (including non-emptiness and boundedness of all sSup and iSup sets and integrability of krasniqiJ), and programmatic declaration-level alignment check against paper/arxiv_2610_33699.tex."
+
+alignment:
+  namespace: "Arxiv261033699"
+  statements:
+    - source: "Theorem 1.2 (paper/arxiv_2610_33699.tex); resolution of Section 6, second open question of arXiv:2610.33699v1"
+      lean: "Arxiv261033699.arxiv_2610_33699"
+      module: "Arxiv261033699"
+      status: "proved"
+      note: "Proves for every m : Nat that (2n - 1) * fractionalExcess n m converges as n -> infinity to limitConst = 2 * pi^2 / krasniqiJ, where krasniqiJ = integral_0^{2 pi} (1 - cos w) / w dw."
+    - source: "Theorem 1.3 (paper/arxiv_2610_33699.tex); resolution of Section 6, third open question of arXiv:2610.33699v1"
+      lean: "Arxiv261033699.arxiv_2610_33699_uniform"
+      module: "Arxiv261033699"
+      status: "proved"
+      note: "Proves that (2n - 1) * (sup_{m : Nat} fractionalExcess n m) converges as n -> infinity to limitConst = 2 * pi^2 / krasniqiJ."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Open questions sourced from Valmir Krasniqi, arXiv:2610.33699v1 (October 2026), Section 6."
